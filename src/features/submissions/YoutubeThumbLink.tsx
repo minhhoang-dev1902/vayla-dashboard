@@ -38,13 +38,13 @@ export function YoutubeThumbLink({ url, className }: Props) {
       href={trimmed}
       target="_blank"
       rel="noopener noreferrer"
-      title="Mở trên YouTube"
+      title="Open on YouTube"
       className={cn(
         'group relative block w-[112px] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 shadow-sm outline-none ring-[#2ec99e] ring-offset-2 transition hover:opacity-95 focus-visible:ring-2',
         className
       )}
     >
-      <span className="sr-only">Xem video YouTube</span>
+      <span className="sr-only">Watch on YouTube</span>
       <img
         src={thumb}
         alt=""

@@ -112,7 +112,7 @@ const navigationItems: NavItem[] = [
   },
 ];
 
-/** Khi sidebar thu gọn (icon rail): chỉ icon, ẩn chữ; icon nhỏ gọn + padding trong ô */
+/** Collapsed (icon rail): icons only, smaller hit area with padding */
 const menuIconCollapsed = cn(
   'group-data-[collapsible=icon]:!h-9 group-data-[collapsible=icon]:!w-9 group-data-[collapsible=icon]:!min-h-0',
   'group-data-[collapsible=icon]:shrink-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0',

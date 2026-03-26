@@ -1,4 +1,4 @@
-/** Parse access / refresh từ JSON login hoặc refresh response. */
+/** Parse access / refresh tokens from login or refresh JSON responses. */
 
 export function extractAccessToken(json: unknown): string | null {
   if (!json || typeof json !== 'object') return null;
@@ -41,7 +41,7 @@ export function extractRefreshToken(json: unknown): string | null {
   return null;
 }
 
-/** `{ success: false, error: { code, message } }` */
+/** Shape: `{ success: false, error: { code, message } }` */
 export function parseApiErrorEnvelope(json: unknown): {
   code?: string;
   message?: string;

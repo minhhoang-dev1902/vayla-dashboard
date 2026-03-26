@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { Layout } from '../shared/components/Layout';
 import { getStoredToken } from '@/lib/api/client';
 
-/** Chặn toàn bộ route con: không có JWT thì chuyển về `/login`. */
+/** Wraps child routes: redirect to `/login` when no JWT. */
 export function RequireAuth() {
   const location = useLocation();
   const token = getStoredToken();

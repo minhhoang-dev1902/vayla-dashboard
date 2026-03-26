@@ -6,7 +6,7 @@ dist/
 dist-ssr/
 *.local
 
-# Environment (chứa secret — không commit)
+# Environment (secrets — do not commit)
 .env
 .env.local
 .env.*.local

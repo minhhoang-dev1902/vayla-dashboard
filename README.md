@@ -1,11 +1,12 @@
+# Vayla Arena Admin Dashboard
 
-  # Tạo dashboard
+Admin dashboard for Vayla Arena. Original design reference: [Figma — Tạo dashboard](https://www.figma.com/design/rKjNdPIbhmaybY6VtiFDT7/T%E1%BA%A1o-dashboard).
 
-  This is a code bundle for Tạo dashboard. The original project is available at https://www.figma.com/design/rKjNdPIbhmaybY6VtiFDT7/T%E1%BA%A1o-dashboard.
+## Running the project
 
-  ## Running the code
+```bash
+npm i
+npm run dev
+```
 
-  Run `npm i` to install the dependencies.
-
-  Run `npm run dev` to start the development server.
-  
+Install dependencies with `npm i`, then start the dev server with `npm run dev`.

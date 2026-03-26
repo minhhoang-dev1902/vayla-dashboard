@@ -45,7 +45,7 @@ export function clearStoredRefreshToken() {
   localStorage.removeItem(ADMIN_REFRESH_TOKEN_KEY);
 }
 
-/** Xóa access + refresh (dùng khi logout hoặc session hết hạn). */
+/** Clears access + refresh tokens (logout or expired session). */
 export function clearCredentials() {
   clearStoredToken();
   clearStoredRefreshToken();
@@ -61,20 +61,20 @@ function handleRefreshTokenExpired() {
   redirectToLogin();
 }
 
-/** Một lần refresh cho mọi request 401 song song. */
+/** Single in-flight refresh for concurrent 401 responses. */
 let refreshMutex: Promise<void> | null = null;
 
 async function performTokenRefresh(): Promise<void> {
   const rt = getStoredRefreshToken();
   if (!rt) {
     handleRefreshTokenExpired();
-    throw new ApiError(401, 'Thiếu refresh token', undefined, 'NO_REFRESH_TOKEN');
+    throw new ApiError(401, 'Missing refresh token', undefined, 'NO_REFRESH_TOKEN');
   }
 
   const url = getAuthRefreshUrl();
   if (!url) {
     handleRefreshTokenExpired();
-    throw new ApiError(0, 'Thiếu cấu hình refresh URL', undefined, 'NO_REFRESH_URL');
+    throw new ApiError(0, 'Refresh URL is not configured', undefined, 'NO_REFRESH_URL');
   }
 
   const res = await fetch(url, {
@@ -83,7 +83,7 @@ async function performTokenRefresh(): Promise<void> {
       Accept: 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ refresh_token: rt }),
+    body: JSON.stringify({ refreshToken: rt }),
   });
 
   const text = await res.text();
@@ -96,38 +96,45 @@ async function performTokenRefresh(): Promise<void> {
 
   const env = parseApiErrorEnvelope(json);
 
-  if (env.code === AUTH_REFRESH_TOKEN_EXPIRED_CODE) {
-    handleRefreshTokenExpired();
-    throw new ApiError(
-      401,
-      env.message ?? 'Refresh token expired',
-      text,
-      env.code
-    );
-  }
-
   if (!res.ok) {
+    const refreshFatal =
+      res.status === 401 || env.code === AUTH_REFRESH_TOKEN_EXPIRED_CODE;
+    if (refreshFatal) {
+      handleRefreshTokenExpired();
+      throw new ApiError(
+        res.status,
+        env.message ??
+          (res.status === 401
+            ? 'Refresh token invalid or expired'
+            : 'Session expired'),
+        text,
+        env.code
+      );
+    }
     throw new ApiError(
       res.status,
-      env.message || res.statusText || 'Làm mới token thất bại',
+      env.message || res.statusText || 'Failed to refresh token',
       text,
       env.code
     );
   }
 
+  /** `{ success: true, data: { accessToken, refreshToken } }` */
   const access = extractAccessToken(json);
   if (!access) {
     handleRefreshTokenExpired();
     throw new ApiError(
       res.status,
-      'Response refresh không có access token',
+      'Refresh response did not include an access token',
       text
     );
   }
 
   setStoredToken(access);
   const newRt = extractRefreshToken(json);
-  if (newRt) setStoredRefreshToken(newRt);
+  if (newRt) {
+    setStoredRefreshToken(newRt);
+  }
 }
 
 function ensureRefreshed(): Promise<void> {
@@ -147,7 +154,7 @@ function parseJsonSafe(text: string): unknown {
   }
 }
 
-/** Gọi API dưới base `/api/v1`. 401 + `AUTH_TOKEN_EXPIRED` → refresh → gọi lại 1 lần. */
+/** API under `/api/v1` base. On 401 + `AUTH_TOKEN_EXPIRED`, refresh once and retry. */
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -155,7 +162,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const base = getApiBaseUrl();
   if (!base) {
-    throw new ApiError(0, 'Chưa cấu hình VITE_API_BASE_URL trong .env');
+    throw new ApiError(0, 'VITE_API_BASE_URL is not set in .env');
   }
   const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
   const token = getStoredToken();
@@ -189,7 +196,7 @@ export async function apiFetch<T>(
       } catch (e) {
         throw e instanceof Error
           ? e
-          : new ApiError(401, 'Không thể làm mới phiên đăng nhập', text);
+          : new ApiError(401, 'Unable to refresh session', text);
       }
     }
   }

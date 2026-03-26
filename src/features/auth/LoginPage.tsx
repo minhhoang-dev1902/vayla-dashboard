@@ -25,12 +25,12 @@ const loginSchema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, 'Vui lòng nhập email')
-    .email('Email không hợp lệ'),
+    .min(1, 'Email is required')
+    .email('Invalid email address'),
   password: z
     .string()
-    .min(1, 'Vui lòng nhập mật khẩu')
-    .min(6, 'Mật khẩu cần ít nhất 6 ký tự'),
+    .min(1, 'Password is required')
+    .min(6, 'Password must be at least 6 characters'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -53,11 +53,11 @@ export default function LoginPage() {
       email: '',
       password: '',
     },
-    /** Tránh mất giá trị khi unmount; hợp với autofill */
+    /** Keep field values on unmount; works better with browser autofill */
     shouldUnregister: false,
   });
 
-  /** Autofill (Chrome/Safari) thường không gọi onChange → RHF vẫn rỗng; đồng bộ sau paint. */
+  /** Autofill may skip onChange — sync DOM → RHF after paint. */
   const syncFromDom = useCallback(() => {
     const u = document.getElementById('login-email') as HTMLInputElement | null;
     const p = document.getElementById(
@@ -84,19 +84,19 @@ export default function LoginPage() {
 
   const submitLogin = handleSubmit(async (values) => {
     if (!getApiBaseUrl()) {
-      toast.error('Chưa cấu hình VITE_API_BASE_URL trong .env');
+      toast.error('VITE_API_BASE_URL is not set in .env');
       return;
     }
     try {
       await loginWithPassword(values.email, values.password);
-      toast.success('Đăng nhập thành công');
+      toast.success('Signed in successfully');
       navigate(redirectTo, { replace: true });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Đăng nhập thất bại');
+      toast.error(e instanceof Error ? e.message : 'Sign-in failed');
     }
   });
 
-  /** Trước khi validate: lấy đúng giá trị đang hiển thị trong ô (autofill / paste). */
+  /** Before validate: read visible input values (autofill / paste). */
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     const form = e.currentTarget;
     const u =

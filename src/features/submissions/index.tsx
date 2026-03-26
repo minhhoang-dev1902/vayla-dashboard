@@ -32,62 +32,48 @@ import { Tabs, TabsList, TabsTrigger } from '@/app/components/ui/tabs';
 import { Textarea } from '@/app/components/ui/textarea';
 import { ApiError } from '@/lib/api/client';
 import {
+  describeAdminSubmissionsRequest,
   fetchAdminSubmissions,
-  pickDate,
-  pickString,
-  pickSubmissionStatus,
   reviewSubmission,
-  type PendingSubmission,
+  type AdminSubmission,
   type SubmissionListTab,
 } from '@/lib/api/submissions';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { YoutubeThumbLink } from './YoutubeThumbLink';
 
 const TAB_LABELS: Record<SubmissionListTab, string> = {
-  all: 'Tất cả',
-  pending: 'Chờ duyệt',
-  approved: 'Đã duyệt',
-  rejected: 'Đã từ chối',
+  all: 'All',
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected',
 };
 
 const EMPTY_BY_TAB: Record<SubmissionListTab, string> = {
-  all: 'Không có submission nào.',
-  pending: 'Không có submission đang chờ duyệt.',
-  approved: 'Không có submission đã duyệt.',
-  rejected: 'Không có submission đã từ chối.',
-};
-
-const API_BY_TAB: Record<SubmissionListTab, string> = {
-  all: 'GET /submissions/admin',
-  pending: 'GET /submissions/admin/pending',
-  approved: 'GET /submissions/admin/approved',
-  rejected: 'GET /submissions/admin/rejected',
+  all: 'No submissions.',
+  pending: 'No submissions pending review.',
+  approved: 'No approved submissions.',
+  rejected: 'No rejected submissions.',
 };
 
 function isSubmissionTab(v: string): v is SubmissionListTab {
   return v === 'all' || v === 'pending' || v === 'approved' || v === 'rejected';
 }
 
-function rowTrackTitle(s: PendingSubmission) {
-  return pickString(s.raw, ['trackTitle', 'title', 'name']) || '—';
+function formatSubmittedAt(iso: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
 
-function rowArtistName(s: PendingSubmission) {
-  return pickString(s.raw, ['artistName', 'artist', 'artist_name']) || '—';
+function rowUserLabel(s: AdminSubmission): string {
+  if (s.displayName) return `${s.userIdentity} · ${s.displayName}`;
+  return s.userIdentity || '—';
 }
 
-function rowYoutubeUrl(s: PendingSubmission) {
-  return pickString(s.raw, ['youtubeUrl', 'youtube_url', 'videoUrl']) || '';
-}
-
-function rowSubmissionCode(s: PendingSubmission) {
-  return pickString(s.raw, ['submissionId', 'submission_id']) || s.id;
-}
-
-/** Tiêu đề trong dialog (track + artist). */
-function rowSummary(s: PendingSubmission) {
-  const t = rowTrackTitle(s);
-  const a = rowArtistName(s);
+/** Dialog subtitle: track + artist. */
+function rowSummary(s: AdminSubmission): string {
+  const t = s.trackTitle;
+  const a = s.artistName;
   if (t === '—' && a === '—') return '—';
   if (a === '—') return t;
   if (t === '—') return a;
@@ -109,7 +95,7 @@ export default function SubmissionsPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<SubmissionListTab>('pending');
   const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectTarget, setRejectTarget] = useState<PendingSubmission | null>(
+  const [rejectTarget, setRejectTarget] = useState<AdminSubmission | null>(
     null
   );
   const [rejectionReason, setRejectionReason] = useState('');
@@ -141,15 +127,15 @@ export default function SubmissionsPage() {
       queryClient.invalidateQueries({ queryKey: ['submissions', 'admin'] });
       toast.success(
         vars.status === 'approved'
-          ? 'Đã duyệt submission.'
-          : 'Đã từ chối submission.'
+          ? 'Submission approved.'
+          : 'Submission rejected.'
       );
       setRejectOpen(false);
       setRejectTarget(null);
       setRejectionReason('');
     },
     onError: (err: Error) => {
-      toast.error(err.message || 'Thao tác thất bại');
+      toast.error(err.message || 'Action failed');
     },
   });
 
@@ -158,7 +144,10 @@ export default function SubmissionsPage() {
       ? reviewMutation.variables.id
       : null;
 
-  const openReject = (s: PendingSubmission) => {
+  const rows = listQuery.data?.submissions ?? [];
+  const pagination = listQuery.data?.pagination;
+
+  const openReject = (s: AdminSubmission) => {
     setRejectTarget(s);
     setRejectionReason('');
     setRejectOpen(true);
@@ -168,7 +157,7 @@ export default function SubmissionsPage() {
     if (!rejectTarget) return;
     const reason = rejectionReason.trim();
     if (!reason) {
-      toast.error('Vui lòng nhập lý do từ chối (rejectionReason)');
+      toast.error('Please enter a rejection reason');
       return;
     }
     reviewMutation.mutate({
@@ -184,12 +173,12 @@ export default function SubmissionsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="mb-2 text-3xl font-bold text-[#1a1a2e]">
-          Danh sách submissions
+          Submissions
         </h1>
         <p className="text-slate-600">
           {TAB_LABELS[tab]} —{' '}
-          <code className="rounded bg-slate-100 px-1 text-xs">
-            {API_BY_TAB[tab]}
+          <code className="rounded bg-slate-100 px-1 text-xs break-all">
+            {describeAdminSubmissionsRequest(tab)}
           </code>
         </p>
       </div>
@@ -213,11 +202,11 @@ export default function SubmissionsPage() {
       {!apiConfigured && (
         <Card className="border-amber-200 bg-amber-50/80">
           <CardHeader>
-            <CardTitle className="text-amber-900">Thiếu cấu hình API</CardTitle>
+            <CardTitle className="text-amber-900">API not configured</CardTitle>
             <CardDescription className="text-amber-800">
-              Thêm{' '}
+              Add{' '}
               <code className="rounded bg-white px-1">VITE_API_BASE_URL</code>{' '}
-              vào file <code className="rounded bg-white px-1">.env</code>.
+              to your <code className="rounded bg-white px-1">.env</code> file.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -227,16 +216,16 @@ export default function SubmissionsPage() {
         <Card className="border-destructive/40">
           <CardHeader>
             <CardTitle className="text-destructive">
-              Không tải được danh sách
+              Failed to load list
             </CardTitle>
             <CardDescription>
               {listQuery.error instanceof ApiError
                 ? listQuery.error.message
                 : String(listQuery.error)}
               <span className="mt-2 block text-xs text-muted-foreground">
-                Nếu 404: backend có thể dùng path/query khác — chỉnh{' '}
-                <code className="rounded bg-muted px-1">ADMIN_SUBMISSIONS_PATH</code>{' '}
-                trong <code className="rounded bg-muted px-1">submissions.ts</code>.
+                If you see 404, check that{' '}
+                <code className="rounded bg-muted px-1">GET /submissions/admin/all</code>{' '}
+                and query params match your API.
               </span>
             </CardDescription>
           </CardHeader>
@@ -244,21 +233,6 @@ export default function SubmissionsPage() {
       )}
 
       <Card>
-        <CardHeader>
-          <CardTitle>{TAB_LABELS[tab]}</CardTitle>
-          <CardDescription>
-            {showReviewActions ? (
-              <>
-                Approve / Reject:{' '}
-                <code className="rounded bg-slate-100 px-1 text-xs">
-                  PATCH /submissions/:id/review
-                </code>
-              </>
-            ) : (
-              'Chỉ xem danh sách — duyệt/từ chối ở tab Chờ duyệt.'
-            )}
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           {listQuery.isLoading && (
             <div className="space-y-3">
@@ -268,69 +242,85 @@ export default function SubmissionsPage() {
             </div>
           )}
 
-          {listQuery.isSuccess && apiConfigured && listQuery.data.length === 0 && (
+          {listQuery.isSuccess && apiConfigured && rows.length === 0 && (
             <p className="py-8 text-center text-slate-600">
               {EMPTY_BY_TAB[tab]}
             </p>
           )}
 
-          {listQuery.isSuccess && listQuery.data.length > 0 && (
+          {listQuery.isSuccess && rows.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[120px]">Clip</TableHead>
                   <TableHead className="hidden w-[140px] font-mono text-xs sm:table-cell">
-                    Mã SUB
+                    SUB ID
                   </TableHead>
                   <TableHead>Track</TableHead>
-                  <TableHead className="hidden md:table-cell">Nghệ sĩ</TableHead>
+                  <TableHead className="hidden md:table-cell">Artist</TableHead>
+                  <TableHead className="hidden min-w-[140px] lg:table-cell">
+                    Event
+                  </TableHead>
+                  <TableHead className="hidden min-w-[120px] xl:table-cell">
+                    User
+                  </TableHead>
+                  <TableHead className="hidden w-[100px] lg:table-cell">
+                    Genre
+                  </TableHead>
                   <TableHead className="hidden min-w-[160px] lg:table-cell">
-                    Thời gian
+                    Submitted
                   </TableHead>
                   <TableHead className="hidden w-[130px] md:table-cell">
-                    Trạng thái
+                    Status
                   </TableHead>
                   {showReviewActions && (
                     <TableHead className="w-[200px] text-right">
-                      Thao tác
+                      Actions
                     </TableHead>
                   )}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {listQuery.data.map((row) => {
-                  const statusText = pickSubmissionStatus(row.raw);
-                  const yt = rowYoutubeUrl(row);
+                {rows.map((row) => {
+                  const statusText = row.status;
                   return (
                     <TableRow key={row.id}>
                       <TableCell className="align-top">
-                        <YoutubeThumbLink url={yt} />
+                        <YoutubeThumbLink url={row.youtubeUrl} />
                       </TableCell>
                       <TableCell className="hidden align-top font-mono text-xs text-muted-foreground sm:table-cell">
-                        {rowSubmissionCode(row)}
+                        {row.submissionId}
                       </TableCell>
                       <TableCell className="align-top font-medium">
-                        {rowTrackTitle(row)}
+                        {row.trackTitle}
                         <p className="mt-1 text-muted-foreground text-sm md:hidden">
-                          {rowArtistName(row)}
+                          {row.artistName}
                         </p>
                         <p className="mt-1 text-muted-foreground text-xs lg:hidden">
-                          {pickDate(row.raw, [
-                            'createdAt',
-                            'submittedAt',
-                            'updatedAt',
-                          ])}
+                          {formatSubmittedAt(row.createdAt)}
+                        </p>
+                        <p className="mt-1 hidden text-muted-foreground text-xs lg:block xl:hidden">
+                          {rowUserLabel(row)}
                         </p>
                       </TableCell>
                       <TableCell className="hidden align-top md:table-cell">
-                        {rowArtistName(row)}
+                        {row.artistName}
+                      </TableCell>
+                      <TableCell className="hidden max-w-[200px] align-top text-muted-foreground text-sm lg:table-cell">
+                        <span className="line-clamp-2" title={row.eventName}>
+                          {row.eventName}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden align-top text-muted-foreground text-sm xl:table-cell">
+                        <span className="line-clamp-2" title={rowUserLabel(row)}>
+                          {rowUserLabel(row)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden align-top text-sm lg:table-cell">
+                        {row.genre}
                       </TableCell>
                       <TableCell className="hidden align-top text-muted-foreground text-sm lg:table-cell">
-                        {pickDate(row.raw, [
-                          'createdAt',
-                          'submittedAt',
-                          'updatedAt',
-                        ])}
+                        {formatSubmittedAt(row.createdAt)}
                       </TableCell>
                       <TableCell className="hidden align-top md:table-cell">
                         <Badge variant={statusBadgeVariant(statusText)}>
@@ -359,7 +349,7 @@ export default function SubmissionsPage() {
                               ) : (
                                 <>
                                   <Check className="size-4" />
-                                  Duyệt
+                                  Approve
                                 </>
                               )}
                             </Button>
@@ -372,7 +362,7 @@ export default function SubmissionsPage() {
                               onClick={() => openReject(row)}
                             >
                               <X className="size-4" />
-                              Từ chối
+                              Reject
                             </Button>
                           </div>
                         </TableCell>
@@ -389,13 +379,13 @@ export default function SubmissionsPage() {
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Từ chối submission</DialogTitle>
+            <DialogTitle>Reject submission</DialogTitle>
             <DialogDescription>
               {rejectTarget && (
                 <>
-                  Mã:{' '}
+                  ID:{' '}
                   <span className="font-mono text-xs">
-                    {rowSubmissionCode(rejectTarget)}
+                    {rejectTarget.submissionId}
                   </span>
                   <br />
                   {rowSummary(rejectTarget)}
@@ -405,12 +395,12 @@ export default function SubmissionsPage() {
           </DialogHeader>
           <div className="grid gap-2">
             <label htmlFor="rejection-reason" className="text-sm font-medium">
-              Lý do từ chối <span className="text-destructive">*</span>
+              Rejection reason <span className="text-destructive">*</span>
             </label>
             <Textarea
               id="rejection-reason"
               required
-              placeholder="Nhập lý do từ chối…"
+              placeholder="Enter rejection reason…"
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
               rows={3}
@@ -422,7 +412,7 @@ export default function SubmissionsPage() {
               variant="outline"
               onClick={() => setRejectOpen(false)}
             >
-              Hủy
+              Cancel
             </Button>
             <Button
               type="button"
@@ -439,7 +429,7 @@ export default function SubmissionsPage() {
               reviewMutation.variables?.status === 'rejected' ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                'Xác nhận từ chối'
+                'Confirm reject'
               )}
             </Button>
           </DialogFooter>

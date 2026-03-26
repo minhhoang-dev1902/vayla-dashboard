@@ -1,4 +1,4 @@
-/** Lấy video id từ URL YouTube (watch, youtu.be, shorts, embed, list=). */
+/** Extract YouTube video id (watch, youtu.be, shorts, embed, playlists). */
 export function extractYoutubeVideoId(input: string): string | null {
   const s = input.trim();
   if (!s) return null;

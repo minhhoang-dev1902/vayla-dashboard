@@ -5,7 +5,7 @@ import { extractAccessToken, extractRefreshToken } from './tokens';
 export async function loginWithPassword(email: string, password: string) {
   const loginUrl = getAuthLoginUrl();
   if (!loginUrl) {
-    throw new Error('Chưa cấu hình VITE_API_BASE_URL');
+    throw new Error('VITE_API_BASE_URL is not configured');
   }
   const res = await fetch(loginUrl, {
     method: 'POST',
@@ -27,13 +27,13 @@ export async function loginWithPassword(email: string, password: string) {
       typeof data === 'object' &&
       typeof (data as Record<string, unknown>).message === 'string'
         ? String((data as Record<string, unknown>).message)
-        : `Đăng nhập thất bại (${res.status})`;
+        : `Sign-in failed (${res.status})`;
     throw new Error(msg);
   }
   const access = extractAccessToken(data);
   if (!access) {
     throw new Error(
-      'API không trả về access token. Kiểm tra response hoặc cấu hình endpoint đăng nhập (VITE_AUTH_LOGIN_URL).'
+      'No access token in API response. Check the response or login endpoint (VITE_AUTH_LOGIN_URL).'
     );
   }
   setStoredToken(access);
