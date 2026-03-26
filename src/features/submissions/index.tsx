@@ -233,7 +233,7 @@ export default function SubmissionsPage() {
       )}
 
       <Card>
-        <CardContent>
+          <CardContent>
           {listQuery.isLoading && (
             <div className="space-y-3">
               <Skeleton className="h-10 w-full" />
